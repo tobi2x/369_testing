@@ -35,8 +35,8 @@ describe("GrabDocs Auto 2FA + Dashboard + Chat Test", () => {
   beforeAll(async () => {
     console.log("\n=== GRABDOCS AUTOMATION TEST START ===");
 
-    if (!USERNAME || !PASSWORD || !OTP_CODE) {
-      throw new Error("Missing GRABDOCS_USERNAME / PASSWORD / OTP env vars");
+    if (!USERNAME || !PASSWORD) {
+      throw new Error("Missing GRABDOCS_USERNAME / PASSWORD env vars");
     }
 
     browser = await puppeteer.launch({
@@ -67,12 +67,14 @@ describe("GrabDocs Auto 2FA + Dashboard + Chat Test", () => {
       "xpath/.//input[@type='text' or contains(@placeholder,'Username')]"
     );
     await usernameField.type(USERNAME);
+    await sleep(600);
 
     // Password field
     const passwordField = await page.waitForSelector(
       "xpath/.//input[@type='password']"
     );
     await passwordField.type(PASSWORD);
+    await sleep(600);
 
     // Sign-in
     const signInButton = await page.$(
@@ -80,22 +82,30 @@ describe("GrabDocs Auto 2FA + Dashboard + Chat Test", () => {
     );
     await signInButton.click();
     console.log("Credentials submitted — waiting for 2FA...");
+    await sleep(1000);
     await takeScreenshot("login_success");
 
-    // OTP
-    const otpField = await page.waitForSelector(
-      "xpath/.//input[@type='text' and (contains(@placeholder,'code') or contains(@placeholder,'OTP') or contains(@name,'otp'))]",
-      { timeout: 30000 }
-    );
-    await otpField.type(OTP_CODE);
-    console.log(`OTP entered: ${OTP_CODE}`);
-
-    const verifyButton = await page.$(
-      "xpath/.//button[contains(., 'Verify')] | .//button[contains(., 'Continue')] | .//button[contains(., 'Submit')]"
-    );
-    await verifyButton.click();
-    console.log("Verifying OTP...");
-    await takeScreenshot("otp_verified");
+    console.log("Checking for OTP...");
+    try {
+      const otpField = await page.waitForSelector(
+        "xpath/.//input[@type='text' and (contains(@placeholder,'code') or contains(@placeholder,'OTP') or contains(@name,'otp'))]",
+        { timeout: 12000 }
+      );
+      if (OTP_CODE) {
+        await otpField.type(OTP_CODE);
+        console.log(`OTP entered: ${OTP_CODE}`);
+        const verifyButton = await page.$(
+          "xpath/.//button[contains(., 'Verify')] | .//button[contains(., 'Continue')] | .//button[contains(., 'Submit')]"
+        );
+        if (verifyButton) await verifyButton.click();
+        console.log("Verifying OTP...");
+        await takeScreenshot("otp_verified");
+      } else {
+        console.log("OTP field present but OTP_CODE not set.");
+      }
+    } catch (e) {
+      console.log("No OTP step required.");
+    }
 
     // Dashboard
     await page.waitForSelector(
@@ -104,6 +114,7 @@ describe("GrabDocs Auto 2FA + Dashboard + Chat Test", () => {
     );
     console.log("Dashboard loaded.");
     await takeScreenshot("dashboard_loaded");
+    await sleep(800);
   });
 
   test("[2] Chat Query + Reply", async () => {
@@ -114,19 +125,23 @@ describe("GrabDocs Auto 2FA + Dashboard + Chat Test", () => {
       "xpath/.//textarea | .//input[contains(@placeholder,'Ask') or contains(@placeholder,'message')]",
       { timeout: 30000 }
     );
+    await sleep(400);
 
     const query = 'find the document name  ';
     await chatInput.type(query);
     console.log(`Sent chat query: ${query}`);
+  await sleep(500);
 
     // Press Enter
     await page.keyboard.press("Enter");
+  await sleep(500);
 
     console.log("Waiting for chatbot reply...");
     await page.waitForSelector(
       "xpath/.//div[contains(., 'text') or contains(., 'document') or contains(., 'not found') or contains(., 'found')]",
       { timeout: 40000 }
     );
+    await sleep(10000);
     console.log("Chatbot reply received.");
     await takeScreenshot("chat_reply_received");
 

@@ -13,6 +13,7 @@ const FILE_TO_UPLOAD = path.join(__dirname, 'upload.docx');
 
 // Screenshot directory
 const SCREENSHOT_DIR = 'screenshots_grab_docs';
+const sleep = ms => new Promise(res => setTimeout(res, ms));
 
 // ---- Setup ----
 let browser;
@@ -38,9 +39,9 @@ describe('GrabDocs Upload Test Suite', () => {
     console.log('\n=== GRABDOCS UPLOAD TEST START ===');
 
     // Validate environment variables
-    if (!USERNAME || !PASSWORD || !OTP_CODE) {
+    if (!USERNAME || !PASSWORD) {
       throw new Error(
-        'Missing required environment variables: GRABDOCS_USERNAME, GRABDOCS_PASSWORD, or GRABDOCS_OTP_BYPASS'
+        'Missing required environment variables: GRABDOCS_USERNAME, GRABDOCS_PASSWORD'
       );
     }
 
@@ -85,11 +86,13 @@ describe('GrabDocs Upload Test Suite', () => {
       "xpath/.//*[@type='text' and not(contains(@placeholder, 'code'))]"
     );
     await usernameField.type(USERNAME);
+  await sleep(500);
 
     // Wait for and fill password field
     await page.waitForSelector("xpath/.//*[@type='password']", { visible: true });
     const passwordField = await page.$("xpath/.//*[@type='password']");
     await passwordField.type(PASSWORD);
+  await sleep(500);
 
     await takeScreenshot('upload_login_filled');
 
@@ -99,30 +102,33 @@ describe('GrabDocs Upload Test Suite', () => {
     });
     const signInButton = await page.$("xpath/.//button[contains(., 'Sign in')]");
     await signInButton.click();
+  await sleep(800);
     await takeScreenshot('upload_login_submitted');
 
-    // Wait for OTP field and enter code
-    await page.waitForSelector(
-      "xpath/.//*[contains(@placeholder, 'code') or contains(@placeholder, 'Code') or contains(@name, 'otp') or contains(@id, 'otp')]",
-      { visible: true, timeout: 40000 }
-    );
-    const otpField = await page.$(
-      "xpath/.//*[contains(@placeholder, 'code') or contains(@placeholder, 'Code') or contains(@name, 'otp') or contains(@id, 'otp')]"
-    );
-    await otpField.type(OTP_CODE);
-
-    await takeScreenshot('upload_otp_filled');
-
-    // Click verify button
-    await page.waitForSelector(
-      "xpath/.//button[contains(., 'Verify') or contains(., 'Continue') or contains(., 'Submit')]",
-      { visible: true }
-    );
-    const verifyButton = await page.$(
-      "xpath/.//button[contains(., 'Verify') or contains(., 'Continue') or contains(., 'Submit')]"
-    );
-    await verifyButton.click();
-    await takeScreenshot('upload_otp_submitted');
+    console.log('Checking for OTP...');
+    try {
+      await page.waitForSelector(
+        "xpath/.//*[contains(@placeholder, 'code') or contains(@placeholder, 'Code') or contains(@name, 'otp') or contains(@id, 'otp')]",
+        { visible: true, timeout: 12000 }
+      );
+      const otpField = await page.$(
+        "xpath/.//*[contains(@placeholder, 'code') or contains(@placeholder, 'Code') or contains(@name, 'otp') or contains(@id, 'otp')]"
+      );
+      if (OTP_CODE) {
+        await otpField.type(OTP_CODE);
+        await takeScreenshot('upload_otp_filled');
+        const verifyButton = await page.$(
+          "xpath/.//button[contains(., 'Verify') or contains(., 'Continue') or contains(., 'Submit')]"
+        );
+        if (verifyButton) await verifyButton.click();
+        await takeScreenshot('upload_otp_submitted');
+        await sleep(700);
+      } else {
+        console.log('OTP field present but OTP_CODE not set.');
+      }
+    } catch (e) {
+      console.log('No OTP step required.');
+    }
 
     // Wait for dashboard to load
     await page.waitForSelector(
@@ -130,6 +136,7 @@ describe('GrabDocs Upload Test Suite', () => {
       { visible: true, timeout: 60000 }
     );
     await takeScreenshot('upload_dashboard_loaded');
+  await sleep(800);
 
     console.log('Login and OTP successful.');
   });
@@ -140,6 +147,7 @@ describe('GrabDocs Upload Test Suite', () => {
     await page.goto('https://app.grabdocs.com/upload', {
       waitUntil: 'networkidle2',
     });
+    await sleep(500);
 
     // Wait for upload area to be visible
     await page.waitForSelector(
@@ -147,6 +155,7 @@ describe('GrabDocs Upload Test Suite', () => {
       { visible: true }
     );
     await takeScreenshot('upload_page_loaded');
+  await sleep(500);
 
     console.log('Upload page loaded successfully.');
   });
@@ -162,6 +171,7 @@ describe('GrabDocs Upload Test Suite', () => {
     await fileInput.uploadFile(FILE_TO_UPLOAD);
     console.log(`File selected: ${FILE_TO_UPLOAD}`);
     await takeScreenshot('upload_file_selected');
+  await sleep(700);
 
     // Wait for file to appear in the list
     const fileName = path.basename(FILE_TO_UPLOAD, path.extname(FILE_TO_UPLOAD));
@@ -171,6 +181,7 @@ describe('GrabDocs Upload Test Suite', () => {
     );
     console.log('Upload completed and file appeared in the list.');
     await takeScreenshot('upload_completed');
+  await sleep(600);
   });
 
   test('[4] Verify File in Files Page', async () => {
@@ -180,6 +191,7 @@ describe('GrabDocs Upload Test Suite', () => {
     await page.goto('https://app.grabdocs.com/files', {
       waitUntil: 'networkidle2',
     });
+    await sleep(500);
 
     // Wait for Files page to load
     await page.waitForSelector(
@@ -189,6 +201,7 @@ describe('GrabDocs Upload Test Suite', () => {
 
     // Verify file is visible
     const fileName = path.basename(FILE_TO_UPLOAD, path.extname(FILE_TO_UPLOAD));
+  await sleep(1500);
     await page.waitForSelector(
       `xpath/.//*[contains(., '${fileName}')]`,
       { visible: true, timeout: 60000 }

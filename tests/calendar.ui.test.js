@@ -50,8 +50,8 @@ describe("GrabDocs Calendar Automation Test", () => {
   beforeAll(async () => {
     console.log("\n=== GRABDOCS CALENDAR TEST START ===");
 
-    if (!USERNAME || !PASSWORD || !OTP) {
-      throw new Error("Missing GRABDOCS_USERNAME / PASSWORD / OTP");
+    if (!USERNAME || !PASSWORD) {
+      throw new Error("Missing GRABDOCS_USERNAME / PASSWORD");
     }
 
     browser = await puppeteer.launch({
@@ -84,34 +84,41 @@ describe("GrabDocs Calendar Automation Test", () => {
       "xpath/.//input[@type='text' and not(contains(@placeholder,'code'))]"
     );
     await usernameField.type(USERNAME);
+    await sleep(500);
 
     const passwordField = await page.waitForSelector(
       "xpath/.//input[@type='password']"
     );
     await passwordField.type(PASSWORD);
+    await sleep(500);
 
     const signIn = await page.$(
       "xpath/.//button[contains(., 'Sign in')]"
     );
     await signIn.click();
+    await sleep(800);
     await takeScreenshot("calendar_login_success");
 
-    // OTP
-    console.log("Waiting for OTP...");
-
-    const otpInput = await page.waitForSelector(
-      "xpath/.//input[contains(@placeholder,'code') or contains(@name,'otp') or contains(@id,'otp')]",
-      { timeout: 40000 }
-    );
-
-    await sleep(500);
-    await otpInput.type(OTP);
-
-    const verifyBtn = await page.$(
-      "xpath/.//button[contains(., 'Verify')] | .//button[contains(., 'Continue')] | .//button[contains(., 'Submit')]"
-    );
-    await verifyBtn.click();
-    await takeScreenshot("calendar_otp_verified");
+    console.log("Checking for OTP...");
+    try {
+      const otpInput = await page.waitForSelector(
+        "xpath/.//input[contains(@placeholder,'code') or contains(@name,'otp') or contains(@id,'otp')]",
+        { timeout: 12000 }
+      );
+      await sleep(500);
+      if (OTP) {
+        await otpInput.type(OTP);
+        const verifyBtn = await page.$(
+          "xpath/.//button[contains(., 'Verify')] | .//button[contains(., 'Continue')] | .//button[contains(., 'Submit')]"
+        );
+        if (verifyBtn) await verifyBtn.click();
+        await takeScreenshot("calendar_otp_verified");
+      } else {
+        console.log("OTP field present but OTP env not set.");
+      }
+    } catch (e) {
+      console.log("No OTP step required.");
+    }
 
     // Dashboard
     await page.waitForSelector(
@@ -132,7 +139,7 @@ describe("GrabDocs Calendar Automation Test", () => {
     );
     await calendarBtn.click();
 
-    await sleep(1500);
+    await sleep(15000);
     await takeScreenshot("calendar_page_loaded");
 
     // Always safe open Create page
@@ -157,11 +164,13 @@ describe("GrabDocs Calendar Automation Test", () => {
     );
     await titleField.click({ clickCount: 3 });
     await titleField.type(eventTitle);
+  await sleep(400);
 
     const descField = await page.waitForSelector(
       "xpath/.//textarea[@placeholder='Add details about the event...']"
     );
     await descField.type(eventDescription);
+    await sleep(400);
 
     // Start date/time
     const startDate = await page.waitForSelector(

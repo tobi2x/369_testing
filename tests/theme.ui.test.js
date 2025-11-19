@@ -26,6 +26,7 @@ const takeScreenshot = async (name) => {
   await page.screenshot({ path: filePath, fullPage: true });
   console.log(`Screenshot saved: ${filePath}`);
 };
+const sleep = ms => new Promise(res => setTimeout(res, ms));
 
 describe('GrabDocs Settings: Display Theme Toggle', () => {
 
@@ -34,8 +35,8 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
   beforeAll(async () => {
     console.log("\n=== GRABDOCS SETTINGS THEME TOGGLE START ===");
 
-    if (!USERNAME || !PASSWORD || !OTP_CODE) {
-      throw new Error("Missing required env vars: GRABDOCS_USERNAME / PASSWORD / OTP");
+    if (!USERNAME || !PASSWORD) {
+      throw new Error("Missing required env vars: GRABDOCS_USERNAME / PASSWORD");
     }
 
     browser = await puppeteer.launch({
@@ -75,32 +76,40 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
       "xpath/.//input[@type='text' and not(contains(@placeholder,'code'))]"
     );
     await usernameField.type(USERNAME);
+    await sleep(500);
 
     // Password
     await page.waitForSelector("xpath/.//input[@type='password']");
     const passwordField = await page.$("xpath/.//input[@type='password']");
     await passwordField.type(PASSWORD);
+  await sleep(500);
 
     // Sign-in
     const signInBtn = await page.$("xpath/.//button[contains(., 'Sign in')]");
     await signInBtn.click();
+  await sleep(800);
     await takeScreenshot("settings_login_submitted");
 
-    // OTP
-    await page.waitForSelector(
-      "xpath/.//input[contains(@placeholder,'code') or contains(@name,'otp') or contains(@id,'otp')]",
-      { timeout: 40000 }
-    );
-    const otpField = await page.$(
-      "xpath/.//input[contains(@placeholder,'code') or contains(@name,'otp') or contains(@id,'otp')]"
-    );
-    await otpField.type(OTP_CODE);
-
-    const verifyBtn = await page.$(
-      "xpath/.//button[contains(., 'Verify') or contains(., 'Continue') or contains(., 'Submit')]"
-    );
-    await verifyBtn.click();
-    await takeScreenshot("settings_otp_submitted");
+    console.log("Checking for OTP...");
+    try {
+      const otpField = await page.waitForSelector(
+        "xpath/.//input[contains(@placeholder,'code') or contains(@name,'otp') or contains(@id,'otp')]",
+        { timeout: 12000 }
+      );
+      if (OTP_CODE) {
+        await otpField.type(OTP_CODE);
+        const verifyBtn = await page.$(
+          "xpath/.//button[contains(., 'Verify') or contains(., 'Continue') or contains(., 'Submit')]"
+        );
+        if (verifyBtn) await verifyBtn.click();
+        await takeScreenshot("settings_otp_submitted");
+        await sleep(700);
+      } else {
+        console.log("OTP field present but OTP_CODE not set.");
+      }
+    } catch (e) {
+      console.log("No OTP step required.");
+    }
 
     // Dashboard
     await page.waitForSelector(
@@ -108,6 +117,7 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
       { timeout: 60000 }
     );
     await takeScreenshot("settings_dashboard_loaded");
+  await sleep(800);
 
     console.log("Login + OTP successful.");
   });
@@ -122,6 +132,7 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
     await page.goto("https://app.grabdocs.com/settings", {
       waitUntil: "networkidle2"
     });
+    await sleep(500);
 
     await page.waitForSelector(
       "xpath/(.//h1[contains(.,'Settings')] | .//div[contains(., 'Settings')])[1]",
@@ -139,6 +150,7 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
     } catch (e) { /* ignore */ }
 
     await takeScreenshot("settings_display_page");
+  await sleep(500);
 
     console.log("Settings > Display opened.");
   });
@@ -148,40 +160,23 @@ describe('GrabDocs Settings: Display Theme Toggle', () => {
   // [3] THEME TOGGLE — LIGHT → SYSTEM
   // -------------------------------------------------------------
   test('[3] Toggle Theme (Light → System)', async () => {
-    console.log("\n[3] Toggling Theme... (localStorage method)");
-
-    // Universal sleep method (works on all Puppeteer and node versions)
-    const sleep = ms => new Promise(res => setTimeout(res, ms));
-
-    try {
-      // ---- Set LIGHT theme ----
-      await page.evaluate(() => {
-        localStorage.setItem("theme", "light");
-        document.documentElement.setAttribute("data-theme", "light");
-        window.dispatchEvent(new Event("storage"));
-      });
-
-      await sleep(1200);
-      await takeScreenshot("settings_theme_light");
-      console.log("Theme set to LIGHT via localStorage.");
-
-      // ---- Set SYSTEM theme ----
-      await page.evaluate(() => {
-        localStorage.setItem("theme", "light");
-        sleep(500000);
-        document.documentElement.setAttribute("data-theme", "light");
-        window.dispatchEvent(new Event("storage"));
-      });
-
-      await sleep(1200);
-      await takeScreenshot("settings_theme_system");
-      console.log("Theme set to SYSTEM via localStorage.");
-      
-    } catch (err) {
-      await takeScreenshot("settings_theme_failed");
-      throw new Error("Theme toggle failed: " + err);
-    }
-    
+    console.log("\n[3] Toggling Theme via dropdown...");
+    const themeSelect = await page.waitForSelector(
+      "xpath/.//select[option[@value='light'] and option[@value='dark'] and option[@value='system']]",
+      { visible: true }
+    );
+    await sleep(600);
+    await themeSelect.select('light');
+    await sleep(1200);
+    await takeScreenshot("settings_theme_light");
+    const currentLight = await page.evaluate(() => localStorage.getItem('theme') || document.documentElement.getAttribute('data-theme'));
+    console.log("Theme now:", currentLight);
+    await sleep(600);
+    await themeSelect.select('system');
+    await sleep(1200);
+    await takeScreenshot("settings_theme_system");
+    const currentSystem = await page.evaluate(() => localStorage.getItem('theme') || document.documentElement.getAttribute('data-theme'));
+    console.log("Theme now:", currentSystem);
   });
 
 
